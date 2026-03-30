@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>IMF Omni-Protocol OS v5.0 | Final Build</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<style>
+:root {
+  --bg: #010206;
+  --panel: rgba(5, 12, 24, 0.95);
+  --accent: #00f0ff; 
+  --entity-red: #ff3e3e;
+  --user-cmd: #ffffff; 
+  --success: #00ff88;
+  --text: #e6f9ff;
+  --muted: #4a5a6a;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body, html { margin: 0; height: 100%; width: 100%; background: var(--bg); color: var(--text); font-family: 'Segoe UI', monospace; overflow: hidden; }
+
+/* Main Layout */
+.os-container { display: grid; grid-template-columns: 240px 1fr 340px; grid-template-rows: 45px 1fr 220px; height: 100vh; gap: 8px; padding: 8px; }
+.panel { background: var(--panel); border: 1px solid rgba(0, 240, 255, 0.15); border-radius: 4px; overflow: hidden; position: relative; transition: opacity 0.5s ease; }
+
+/* Stealth Mode Logic */
+body.stealth-mode .hide-on-media { opacity: 0.05; pointer-events: none; }
+
+/* Header & White Input */
+.cmi-bar { grid-column: 1 / -1; background: #000; display: flex; align-items: center; padding: 0 20px; border-bottom: 2px solid var(--accent); }
+.cmi-input { flex: 1; background: transparent; border: none; color: var(--user-cmd); font-family: 'Courier New', monospace; outline: none; margin-left: 20px; font-size: 16px; }
+
+/* Permanent Command HUD */
+.cmd-hud { padding: 10px; font-size: 11px; }
+.cmd-item { border-left: 2px solid var(--accent); padding-left: 8px; margin-bottom: 10px; }
+.cmd-name { color: var(--user-cmd); font-weight: bold; display: block; }
+.cmd-desc { color: var(--muted); font-size: 9px; text-transform: uppercase; }
+
+/* Viewports */
+.mode-view { display: none; height: 100%; width: 100%; position: relative; background: #000; }
+.mode-view.active { display: block; }
+video#main-player { position: absolute; inset: 0; width: 100%; height: 100%; display: none; z-index: 100; background: #000; }
+
+/* OSK */
+#osk { position: fixed; bottom: -300px; left: 0; right: 0; background: rgba(0,0,0,0.95); padding: 10px; display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; transition: 0.3s; z-index: 1000; }
+#osk.active { bottom: 0; }
+.key { background: #111; border: 1px solid var(--accent); color: var(--accent); padding: 8px; text-align: center; border-radius: 4px; cursor: pointer; font-size: 11px; }
+
+#syslog { padding: 10px; font-family: monospace; font-size: 11px; overflow-y: auto; height: 100%; }
+.user-log { color: var(--user-cmd); font-weight: bold; }
+</style>
+</head>
+<body>
+
+<div class="os-container">
+  <header class="cmi-bar">
+    <div style="color: var(--accent); font-weight: bold; font-size: 12px;">IMF OMNI v5.0</div>
+    <input type="text" id="main-cmi" class="cmi-input" placeholder="Awaiting Input..." autocomplete="off">
+    <div id="clock" style="font-size: 12px; color: var(--muted);">00:00:00</div>
+  </header>
+
+  <aside class="panel cmd-hud hide-on-media">
+    <h5 style="color: var(--accent); margin: 0 0 10px 0;">TACTICAL HUD</h5>
+    <div class="cmd-item"><span class="cmd-name">mode [name]</span><span class="cmd-desc">satops, entity, usenet, mimic</span></div>
+    <div class="cmd-item"><span class="cmd-name">auth 246700</span><span class="cmd-desc">Level 3 Override</span></div>
+    <div class="cmd-item"><span class="cmd-name">clear</span><span class="cmd-desc">Wipe System Logs</span></div>
+    <hr style="border:0; border-top:1px solid rgba(0,240,255,0.1); margin: 15px 0;">
+    <div onclick="setMode('satops')" class="key" style="margin-bottom:5px;">SAT-OPS</div>
+    <div onclick="setMode('entity')" class="key" style="margin-bottom:5px;">ENTITY AI</div>
+    <div onclick="setMode('storage')" class="key">STORAGE</div>
+  </aside>
+
+  <main class="panel" style="background: #000;">
+    <video id="main-player" controls></video>
+    
+    <div id="view-satops" class="mode-view active">
+        <div style="height:100%; display:flex; align-items:center; justify-content:center; color:var(--accent); font-size:10px; letter-spacing:2px;">ORBITAL TELEMETRY ACTIVE</div>
+    </div>
+
+    <div id="view-entity" class="mode-view">
+        <video id="cam-feed" autoplay muted playsinline style="width:100%; height:100%; object-fit:cover;"></video>
+        <div id="scan-box" style="position:absolute; border:2px solid var(--accent); width:100px; height:100px; top:20%; left:30%;"></div>
+        <button onclick="document.getElementById('scan-box').style.borderColor = 'red'" style="position:absolute; bottom:10px; right:10px;" class="key">GHOST CLOAK</button>
+    </div>
+
+    <div id="view-storage" class="mode-view" style="padding:20px;">
+        <div id="file-grid" style="display:grid; grid-template-columns:repeat(4,1fr); gap:10px;">
+            <div class="key" style="height:60px; font-size:9px;">BRIEFING.PDF</div>
+        </div>
+    </div>
+  </main>
+
+  <aside class="panel hide-on-media">
+    <div id="syslog"></div>
+  </aside>
+
+  <footer class="panel hide-on-media" style="grid-column: 1 / 3; display: flex;">
+    <textarea id="forge-ide" style="flex: 2; background: #000; color: var(--success); padding: 10px; border: none; font-family: monospace;" placeholder="/* THE FORGE IDE */"></textarea>
+    <div style="flex: 1; padding: 15px; border-left: 1px solid rgba(0,240,255,0.1);">
+        <input type="file" id="data-transfer" style="display:none" onchange="importData(this)">
+        <button class="key" style="width:100%;" onclick="document.getElementById('data-transfer').click()">TRANSFER DATA</button>
+        <div style="font-size: 9px; color: var(--muted); margin-top: 10px; text-align: center;">V5.0 SYNC: ONLINE</div>
+    </div>
+  </footer>
+</div>
+
+<div id="osk"></div>
+
+<script>
+const logEl = document.getElementById('syslog');
+const cmiInput = document.getElementById('main-cmi');
+const player = document.getElementById('main-player');
+
+function sysLog(msg, isUser = false) {
+    const entry = document.createElement('div');
+    const time = `<span style="color: var(--muted)">[${new Date().toLocaleTimeString()}]</span> `;
+    entry.innerHTML = isUser ? `${time}<span class="user-log"> > ${msg}</span>` : `${time}<span style="color:var(--accent)"> SYS: ${msg}</span>`;
+    logEl.prepend(entry);
+}
+
+function setMode(mode) {
+    document.querySelectorAll('.mode-view').forEach(v => v.classList.remove('active'));
+    document.getElementById(`view-${mode}`).classList.add('active');
+    if(mode === 'entity') startCam();
+    sysLog(`MODE: ${mode.toUpperCase()}`);
+}
+
+async function startCam() {
+    try {
+        const s = await navigator.mediaDevices.getUserMedia({video:true});
+        document.getElementById('cam-feed').srcObject = s;
+    } catch(e) { sysLog("CAM ERROR"); }
+}
+
+function importData(input) {
+    const file = input.files[0];
+    sysLog(`Importing ${file.name}...`);
+    if(file.type.includes('video') || file.type.includes('audio')) {
+        player.src = URL.createObjectURL(file);
+        player.style.display = 'block';
+        player.play();
+        document.body.classList.add('stealth-mode');
+    }
+}
+
+player.onpause = () => { player.style.display = 'none'; document.body.classList.remove('stealth-mode'); };
+
+cmiInput.onkeydown = (e) => {
+    if(e.key === 'Enter') {
+        const val = cmiInput.value;
+        sysLog(val, true);
+        if(val.toLowerCase().startsWith('mode ')) setMode(val.toLowerCase().split(' ')[1]);
+        if(val === 'auth 246700') sysLog("ACCESS GRANTED");
+        cmiInput.value = '';
+    }
+};
+
+"1234567890QWERTYUIOPASDFGHJKLZXCVBNM".split("").forEach(k => {
+    const btn = document.createElement('div'); btn.className = 'key'; btn.innerText = k;
+    btn.onclick = () => { cmiInput.value += k; cmiInput.focus(); };
+    document.getElementById('osk').appendChild(btn);
+});
+
+cmiInput.onfocus = () => { if(window.innerWidth < 1024) document.getElementById('osk').classList.add('active'); };
+cmiInput.onblur = () => { setTimeout(() => document.getElementById('osk').classList.remove('active'), 200); };
+
+setInterval(() => { document.getElementById('clock').innerText = new Date().toLocaleTimeString(); }, 1000);
+sysLog("IMF Omni-Protocol v5.0 Ready.");
+</script>
+</body>
+</html>

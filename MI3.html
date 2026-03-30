@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>IMF Ghost Protocol | Tactical OS v3.2</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<style>
+:root {
+  --bg: #010206;
+  --panel: rgba(5, 9, 20, 0.8);
+  --accent: #00f0ff; 
+  --user-cmd: #ffffff; 
+  --danger: #ff4d6d;
+  --success: #00ff88;
+  --text: #e6f9ff;
+  --muted: #6b7a8a;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+body, html {
+  margin: 0; height: 100%; width: 100%;
+  background: var(--bg); color: var(--text);
+  font-family: 'Segoe UI', 'Roboto', monospace;
+  overflow: hidden;
+}
+
+/* UI Logic for Video Playback */
+body.video-playing .hide-on-video {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.5s ease;
+}
+
+/* Layout */
+.os-container {
+  display: grid;
+  grid-template-columns: 220px 1fr 300px;
+  grid-template-rows: 40px 1fr 200px;
+  height: 100vh; gap: 5px; padding: 5px;
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid rgba(0, 240, 255, 0.2);
+  border-radius: 4px;
+  overflow: hidden;
+  position: relative;
+  transition: opacity 0.5s ease;
+}
+
+/* Command HUD */
+.command-hud {
+    padding: 15px;
+    background: linear-gradient(180deg, rgba(0, 240, 255, 0.05) 0%, transparent 100%);
+}
+.cmd-list { list-style: none; padding: 0; margin: 0; }
+.cmd-item { 
+    margin-bottom: 12px; 
+    border-left: 2px solid var(--accent); 
+    padding-left: 10px;
+}
+.cmd-name { color: var(--user-cmd); font-weight: bold; font-size: 13px; display: block; }
+.cmd-desc { color: var(--muted); font-size: 10px; text-transform: uppercase; }
+
+/* CMI Bar */
+.cmi-bar {
+  grid-column: 1 / -1; background: rgba(0,0,0,0.9);
+  display: flex; align-items: center; padding: 0 15px;
+  border-bottom: 2px solid var(--accent);
+}
+.cmi-input {
+  flex: 1; background: transparent; border: none; color: var(--user-cmd);
+  font-family: monospace; outline: none; margin-left: 15px; font-size: 14px;
+}
+
+/* Log Area */
+.user-text { color: var(--user-cmd); font-weight: bold; }
+#syslog { padding: 10px; font-family: monospace; font-size: 11px; overflow-y: auto; height: 100%; }
+
+/* Media Player */
+#player { width: 100%; height: 100%; background: #000; border-radius: 4px; }
+
+/* OSK */
+#osk {
+  position: fixed; bottom: -300px; left: 0; right: 0;
+  background: rgba(0,0,0,0.95); padding: 10px;
+  display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px;
+  transition: bottom 0.3s ease; z-index: 1000;
+}
+#osk.active { bottom: 0; }
+.key { background: #111; border: 1px solid var(--accent); color: var(--accent); padding: 10px; text-align: center; border-radius: 4px; cursor: pointer; }
+
+</style>
+</head>
+<body>
+
+<div class="os-container">
+  <header class="cmi-bar">
+    <span style="color: var(--accent); font-size: 11px;">IMF PROTOCOL v3.2</span>
+    <input type="text" id="main-cmi" class="cmi-input" placeholder="Awaiting Command..." autocomplete="off">
+    <div id="clock" style="font-size: 12px;">00:00:00</div>
+  </header>
+
+  <aside class="panel command-hud hide-on-video">
+    <h4 style="color: var(--accent); font-size: 11px; letter-spacing: 2px; margin-top: 0;">COMMAND HUD</h4>
+    <div class="cmd-list">
+        <div class="cmd-item">
+            <span class="cmd-name">auth [code]</span>
+            <span class="cmd-desc">Verify Clearance (246700)</span>
+        </div>
+        <div class="cmd-item">
+            <span class="cmd-name">cam --on</span>
+            <span class="cmd-desc">Initialize Biometrics</span>
+        </div>
+        <div class="cmd-item">
+            <span class="cmd-name">ide</span>
+            <span class="cmd-desc">Open Scripting Forge</span>
+        </div>
+        <div class="cmd-item">
+            <span class="cmd-name">clear</span>
+            <span class="cmd-desc">Wipe Local Logs</span>
+        </div>
+        <div class="cmd-item">
+            <span class="cmd-name">save</span>
+            <span class="cmd-desc">Sync Program State</span>
+        </div>
+        <div class="cmd-item">
+            <span class="cmd-name">reboot</span>
+            <span class="cmd-desc">Reset Tactical OS</span>
+        </div>
+    </div>
+  </aside>
+
+  <main class="panel" style="background: black;">
+    <video id="player" controls></video>
+  </main>
+
+  <aside class="panel hide-on-video">
+    <div id="syslog"></div>
+  </aside>
+
+  <footer class="panel hide-on-video" style="grid-column: 1 / 3; display: flex;">
+    <textarea id="code-editor" style="flex: 2; background: #000; color: #00ff88; border: none; padding: 10px; font-family: monospace;" placeholder="/* THE FORGE IDE */"></textarea>
+    <div style="flex: 1; padding: 10px; border-left: 1px solid rgba(0,240,255,0.2);">
+        <input type="file" id="media-upload" accept="video/*,audio/*" style="display:none">
+        <button onclick="document.getElementById('media-upload').click()" class="key" style="width:100%">LOAD MEDIA</button>
+        <p style="font-size: 9px; color: var(--muted); text-align: center;">HUD AUTO-HIDES ON PLAY</p>
+    </div>
+  </footer>
+</div>
+
+<div id="osk"></div>
+
+<script>
+const logEl = document.getElementById('syslog');
+const cmiInput = document.getElementById('main-cmi');
+const player = document.getElementById('player');
+
+function sysLog(msg, isUser = false) {
+    const entry = document.createElement('div');
+    const time = `<span style="color: var(--muted)">[${new Date().toLocaleTimeString()}]</span> `;
+    entry.innerHTML = isUser ? `${time} <span class="user-text">> ${msg}</span>` : `${time} <span style="color: var(--accent)">SYS: ${msg}</span>`;
+    logEl.prepend(entry);
+}
+
+/* --- Intelligent HUD Hiding Logic --- */
+player.onplay = () => document.body.classList.add('video-playing');
+player.onpause = () => document.body.classList.remove('video-playing');
+player.onended = () => document.body.classList.remove('video-playing');
+
+/* --- Command Processing --- */
+const commands = {
+    'auth': (code) => code === '246700' ? sysLog("AUTH SUCCESS") : sysLog("AUTH FAILED"),
+    'cam': async () => {
+        sysLog("Attempting Camera Link...");
+        // Camera logic here
+    },
+    'save': () => {
+        localStorage.setItem('imf_v3', JSON.stringify({logs: logEl.innerHTML, code: document.getElementById('code-editor').value}));
+        sysLog("State Encrypted & Saved");
+    },
+    'clear': () => { logEl.innerHTML = ''; sysLog("Buffer Cleared"); },
+    'reboot': () => location.reload()
+};
+
+cmiInput.addEventListener('keydown', (e) => {
+    if(e.key === 'Enter') {
+        const input = cmiInput.value;
+        if(!input) return;
+        sysLog(input, true);
+        const [cmd, arg] = input.toLowerCase().split(' ');
+        if(commands[cmd]) commands[cmd](arg);
+        cmiInput.value = '';
+    }
+});
+
+/* --- File Handling --- */
+document.getElementById('media-upload').addEventListener('change', function() {
+    const file = this.files[0];
+    player.src = URL.createObjectURL(file);
+    sysLog(`Media Mounted: ${file.name}`);
+});
+
+/* --- Clock & Setup --- */
+setInterval(() => { document.getElementById('clock').innerText = new Date().toLocaleTimeString(); }, 1000);
+sysLog("Ghost Protocol OS Active.");
+
+// OSK Generation
+"1234567890QWERTYUIOPASDFGHJKLZXCVBNM".split("").forEach(k => {
+    const btn = document.createElement('div');
+    btn.className = 'key'; btn.innerText = k;
+    btn.onclick = () => { cmiInput.value += k; cmiInput.focus(); };
+    document.getElementById('osk').appendChild(btn);
+});
+</script>
+</body>
+</html>
